@@ -66,6 +66,7 @@ Since these namespace are URLs, we might want to remove it. If the `namespace` i
 }
 ```
 In this case, if the token contains a claim `https://test.com/email`, the plugin will strip the namespace from the claim and populate `request.user.email` with its value.
+The trailing slash is optional: `https://test.com` gives the same result.
 
 ## Webhook
 The plugin can also populate `request.user` from a webhook.
