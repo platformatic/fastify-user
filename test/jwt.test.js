@@ -402,6 +402,51 @@ test('jwt skips namespace in custom claims', async (t) => {
   })
 })
 
+test('jwt namespace works with and without the trailing slash', async (t) => {
+  const cases = [
+    { namespace: 'https://test.com/', claim: 'https://test.com/email', expected: 'email' },
+    { namespace: 'https://test.com', claim: 'https://test.com/email', expected: 'email' },
+    // Only the separator is removed, the rest of the claim name is kept as it is
+    { namespace: 'https://test.com', claim: 'https://test.com//email', expected: '/email' },
+    { namespace: 'https://test.com/', claim: 'https://test.com//email', expected: '/email' },
+    { namespace: 'urn:test:', claim: 'urn:test:email', expected: 'email' },
+    { namespace: 'https://test.com', claim: '/email', expected: '/email' }
+  ]
+
+  for (const { namespace, claim, expected } of cases) {
+    await t.test(`${namespace} on ${claim}`, async (t) => {
+      const app = fastify()
+      t.after(() => app.close())
+
+      app.register(fastifyUser, {
+        jwt: {
+          secret: 'supersecret',
+          namespace
+        }
+      })
+
+      app.get('/', async function (request) {
+        await request.extractUser()
+        return request.user
+      })
+
+      await app.ready()
+
+      const token = app.jwt.sign({ [claim]: 'user@test.com' })
+      const response = await app.inject({
+        method: 'GET',
+        url: '/',
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      })
+
+      assert.strictEqual(response.statusCode, 200)
+      assert.deepStrictEqual(response.json(), { [expected]: 'user@test.com' })
+    })
+  }
+})
+
 test('if no jwt conf is set, no user is added', async (t) => {
   const app = fastify()
 
